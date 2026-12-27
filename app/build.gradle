@@ -2,15 +2,71 @@ plugins {
     id 'com.android.application'
 }
 
+// Release 簽章：從外部 properties 檔讀取（可用環境變數 FISHTTS_SIGNING_PROPERTIES 覆寫路徑）。
+// 找不到檔案時 release 不簽章，建置仍可完成。金鑰與密碼絕不放進 repo。
+def signingPropsPath = System.getenv('FISHTTS_SIGNING_PROPERTIES') ?: '/home/box/keystores/fishtts.properties'
+def signingPropsFile = file(signingPropsPath)
+def signingProps = new Properties()
+def hasReleaseSigning = signingPropsFile.exists()
+if (hasReleaseSigning) {
+    signingPropsFile.withInputStream { signingProps.load(it) }
+}
+
 android {
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+
     namespace 'com.toober77.fishtts'
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
         applicationId 'com.toober77.fishtts'
         minSdk 29
-        targetSdk 34
+        targetSdk 35
         versionCode 1
-        versionName '1.0'
+        versionName '1.0.0'
     }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(signingProps['storeFile'])
+                storePassword signingProps['storePassword']
+                keyAlias signingProps['keyAlias']
+                keyPassword signingProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    // 發行通路分流：github 版含 GitHub Releases 更新功能；play 版完全不含。兩者套件名相同。
+    flavorDimensions 'distribution'
+    productFlavors {
+        github {
+            dimension 'distribution'
+        }
+        play {
+            dimension 'distribution'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
 }

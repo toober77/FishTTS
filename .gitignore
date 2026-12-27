@@ -1,8 +1,14 @@
 *.iml
 .gradle/
 build/
-app/build/
 local.properties
 tools/
 sdk/
+*.apk
+*.aab
+*.jks
 *.keystore
+*.p12
+keys/
+keystore.properties
+signing.properties

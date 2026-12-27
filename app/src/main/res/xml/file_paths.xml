@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- 只開放內部儲存的 history 音檔資料夾 -->
+    <files-path name="history" path="history/" />
+</paths>

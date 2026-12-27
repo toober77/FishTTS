@@ -8,6 +8,7 @@ import android.app.Service;
 import android.content.Intent;
 import android.os.IBinder;
 
+/** 合成期間的前景服務，避免 app 退到背景時程序被系統回收。 */
 public class SynthService extends Service {
     public static final String CHANNEL = "synth";
 
@@ -25,10 +26,11 @@ public class SynthService extends Service {
         PendingIntent pi = PendingIntent.getActivity(this, 0, open,
                 PendingIntent.FLAG_IMMUTABLE);
         Notification n = new Notification.Builder(this, CHANNEL)
-                .setContentTitle("Fish TTS 合成中")
-                .setContentText("合成完成後會通知你")
+                .setContentTitle("Fish TTS")
+                .setContentText("語音合成進行中…")
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentIntent(pi)
+                .setOngoing(true)
                 .build();
         startForeground(1, n);
         return START_NOT_STICKY;
