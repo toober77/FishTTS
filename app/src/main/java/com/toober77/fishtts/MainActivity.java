@@ -8,6 +8,7 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -28,6 +29,11 @@ import android.widget.Toast;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+
+import com.github.toober77.appupdater.ReleaseNotes;
+import com.github.toober77.appupdater.Updater;
+
+import kotlin.Unit;
 
 
 import java.io.File;
@@ -73,10 +79,8 @@ public class MainActivity extends Activity implements SynthesisManager.Listener,
     private String lastText;
     private String lastVoiceId;
     private String selectedHistoryFile;
-    private UpdateController updater;
-    private View updateSection;
+    private Updater updater;
     private View settingsDot;
-    private final UpdateController.Listener updateListener = this::refreshUpdateUi;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final String[] spinFrames = {"◐ 合成中", "◓ 合成中", "◑ 合成中", "◒ 合成中"};
@@ -100,7 +104,7 @@ public class MainActivity extends Activity implements SynthesisManager.Listener,
         history = synth.history();
         audioPlayer = new AudioPlayerManager(this);
         audioPlayer.setListener(this);
-        updater = UpdateFeature.create(this);
+        updater = Updater.get(this);
 
         buildUi();
 
@@ -117,33 +121,29 @@ public class MainActivity extends Activity implements SynthesisManager.Listener,
             if (last != null && last.success()) rememberResult(last);
         }
         refreshAll();
+
+        // 更新說明：只在從桌面圖示開啟、且更新後第一次開啟時顯示一次
+        ReleaseNotes.showIfLaunchedFromLauncher(this, savedInstanceState, R.string.release_notes);
     }
 
     @Override
     protected void onStart() {
         super.onStart();
         synth.setListener(this);
-        if (updater.isEnabled()) {
-            updater.setListener(updateListener);
-            updater.checkSilently();
-            updater.onResume(this);
-        }
-        refreshUpdateUi();
+        // 安靜檢查更新（每天最多連網一次），有新版只亮小紅點，不跳視窗
+        refreshUpdateDot();
+        updater.checkQuietly(hasUpdate -> {
+            if (!isFinishing() && !isDestroyed()) setUpdateDot(hasUpdate);
+            return Unit.INSTANCE;
+        });
         updateSendButton();
     }
 
     @Override
     protected void onStop() {
         synth.clearListener(this);
-        updater.clearListener(updateListener);
         handler.removeCallbacks(spin);
         super.onStop();
-    }
-
-    @Override
-    protected void onPause() {
-        UpdateFeature.onActivityPaused(this);
-        super.onPause();
     }
 
     @Override
@@ -224,6 +224,15 @@ public class MainActivity extends Activity implements SynthesisManager.Listener,
         return d;
     }
 
+    private Button settingsButton(String text) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextColor(TEXT);
+        b.setBackground(round(SURFACE, 12));
+        return b;
+    }
+
     private TextView label(String s, int size, int color, boolean bold) {
         TextView t = new TextView(this);
         t.setText(s);
@@ -293,7 +302,7 @@ public class MainActivity extends Activity implements SynthesisManager.Listener,
             b.setLayoutParams(new LinearLayout.LayoutParams(0, dp(52), 1f));
             b.setOnClickListener(v -> showTab(idx));
             tabButtons[i] = b;
-            if (idx == 3 && updater.isEnabled()) {
+            if (idx == 3) {
                 FrameLayout wrap = new FrameLayout(this);
                 wrap.setLayoutParams(new LinearLayout.LayoutParams(0, dp(52), 1f));
                 b.setLayoutParams(new FrameLayout.LayoutParams(
@@ -303,12 +312,16 @@ public class MainActivity extends Activity implements SynthesisManager.Listener,
                 GradientDrawable dot = new GradientDrawable();
                 dot.setShape(GradientDrawable.OVAL);
                 dot.setColor(Color.rgb(229, 72, 77));
-                settingsDot.setBackground(dot);
-                FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(dp(9), dp(9));
+                settingsDot.setBackground(new InsetDrawable(dot, dp(9), dp(9), dp(10), dp(10)));
+                // 外框放大到 28dp 方便點擊，紅點本身仍是 9dp
+                FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(dp(28), dp(28));
                 dlp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-                dlp.setMargins(dp(22), dp(9), 0, 0);
+                dlp.setMargins(dp(22), 0, 0, 0);
                 settingsDot.setLayoutParams(dlp);
                 settingsDot.setVisibility(View.GONE);
+                // 點小紅點才顯示更新視窗（點分頁本身仍只是切到設定）
+                settingsDot.setContentDescription("有新版本，點擊查看更新");
+                settingsDot.setOnClickListener(v -> updater.showDialog(this));
                 wrap.addView(settingsDot);
                 tabs.addView(wrap);
             } else {
@@ -329,14 +342,18 @@ public class MainActivity extends Activity implements SynthesisManager.Listener,
         }
         if (idx == 1) refreshHistory();
         if (idx == 2) refreshVoiceList();
-        if (idx == 3 && updater.isEnabled()) updater.checkSilently();
+        if (idx == 3) refreshUpdateDot();
     }
 
-    private void refreshUpdateUi() {
+    /** 依上次檢查結果（快取，不連網）更新設定分頁的小紅點。 */
+    private void refreshUpdateDot() {
+        setUpdateDot(updater.hasUpdate());
+    }
+
+    private void setUpdateDot(boolean hasUpdate) {
         if (settingsDot != null) {
-            settingsDot.setVisibility(updater.hasUpdate() ? View.VISIBLE : View.GONE);
+            settingsDot.setVisibility(hasUpdate ? View.VISIBLE : View.GONE);
         }
-        UpdateFeature.refreshSection(updateSection);
     }
 
     private View buildSynthPanel() {
@@ -536,8 +553,21 @@ public class MainActivity extends Activity implements SynthesisManager.Listener,
                 prefs.edit().putBoolean("auto_play", checked).apply());
         box.addView(autoPlay);
         box.addView(label("模型固定使用 s3-pro-free（免費、公平使用限制）。如果哪天免費模型下線，合成會回報錯誤，不會自動改用付費模型扣款。", 12, MUTED, false));
-        updateSection = updater.createSettingsSection(this);
-        if (updateSection != null) box.addView(updateSection);
+
+        box.addView(label("應用程式更新", 15, TEXT, true));
+        TextView version = label("目前版本 " + updater.getCurrentVersion(), 12, MUTED, false);
+        version.setPadding(0, dp(4), 0, dp(8));
+        box.addView(version);
+        Button checkUpdate = settingsButton("檢查更新");
+        checkUpdate.setOnClickListener(v -> updater.showDialog(this));
+        box.addView(checkUpdate);
+        Button notes = settingsButton("查看更新說明");
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        nlp.setMargins(0, dp(8), 0, 0);
+        notes.setLayoutParams(nlp);
+        notes.setOnClickListener(v -> ReleaseNotes.show(this, R.string.release_notes));
+        box.addView(notes);
         return sv;
     }
 

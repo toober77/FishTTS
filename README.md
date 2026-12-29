@@ -9,6 +9,11 @@
 - 合成完成後可直接用「▶ 重播」再聽一次（修改文字或換聲音後會變回「合成」）
 - 歷史紀錄：本機保存音檔與文字（最多 200 筆），可播放／暫停、複製文字、分享、刪除
 - 合成完自動播放開關
+- 檢查更新：開啟主畫面時安靜檢查（每天最多一次），有新版時「設定」分頁亮小紅點，點小紅點或設定頁「檢查更新」才顯示更新視窗；設定頁可「查看更新說明」
+
+## 下載
+
+GitHub 版 APK：[Releases](https://github.com/toober77/FishTTS/releases)
 
 ## 使用
 
@@ -22,10 +27,18 @@
 
 需求：JDK 17、Android SDK 35。
 
+本專案以 git submodule 引用共用更新 lib [AppUpdater](https://github.com/toober77/AppUpdater)，下載時請用：
+
+```bash
+git clone --recursive https://github.com/toober77/FishTTS.git
+# 已經下載好的：git submodule update --init
+```
+
 ```bash
 ./gradlew assembleDebug          # debug APK
-./gradlew assembleRelease        # release APK（用 release 金鑰簽章）
-./gradlew testDebugUnitTest      # 單元測試
+./gradlew releaseGithub          # GitHub 版 release APK（用 release 金鑰簽章）
+./gradlew releasePlay            # Play 版 release AAB
+./gradlew testGithubDebugUnitTest testPlayDebugUnitTest   # 單元測試
 ```
 
 - minSdk 29、targetSdk 35，UI 全部以程式碼建立，僅依賴 `androidx.core`。

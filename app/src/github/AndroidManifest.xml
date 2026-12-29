@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- 只有 GitHub 發行版需要：下載新版 APK 後喚起系統安裝畫面 -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- 只有 GitHub 發行版：告訴共用更新 lib AppUpdater 要查哪個 repo 的 Releases。
+         更新所需的 REQUEST_INSTALL_PACKAGES 與 FileProvider 由 lib 自動帶入。 -->
+    <application>
+        <meta-data
+            android:name="com.github.toober77.appupdater.GITHUB_REPO"
+            android:value="toober77/FishTTS" />
+    </application>
 </manifest>

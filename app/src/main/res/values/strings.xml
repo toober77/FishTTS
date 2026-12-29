@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 更新說明：更新後第一次從桌面圖示開啟時顯示，設定頁「查看更新說明」也可隨時查看 -->
+    <string name="release_notes">• 新增檢查更新與更新說明
+• 改用共用更新元件 AppUpdater
+• 移除舊的自製更新程式</string>
+</resources>

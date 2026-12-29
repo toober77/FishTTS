@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<paths>
-    <!-- 內部儲存的 history 音檔資料夾（分享用） -->
-    <files-path name="history" path="history/" />
-    <!-- 下載的新版 APK（安裝更新用，只在 github 版） -->
-    <cache-path name="updates" path="updates/" />
-</paths>
