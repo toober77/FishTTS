@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 更新說明：更新後第一次從桌面圖示開啟時顯示，設定頁「查看更新說明」也可隨時查看 -->
-    <string name="release_notes">• 新增檢查更新與更新說明
-• 改用共用更新元件 AppUpdater
-• 移除舊的自製更新程式</string>
+    <!-- 本版更新內容：更新後第一次從桌面圖示開啟時顯示，也會顯示在更新視窗中 -->
+    <string name="release_notes">• 更新圖示移到主畫面右上角，有新版時顯示小紅點
+• 設定頁最下方新增「關於與更新」
+• 更新元件升級到 AppUpdater v1.1.0</string>
 </resources>

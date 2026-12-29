@@ -8,7 +8,6 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.InsetDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -19,21 +18,20 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.Toolbar;
 
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.github.toober77.appupdater.AboutUpdateView;
 import com.github.toober77.appupdater.ReleaseNotes;
-import com.github.toober77.appupdater.Updater;
-
-import kotlin.Unit;
+import com.github.toober77.appupdater.UpdateMenuItem;
 
 
 import java.io.File;
@@ -79,8 +77,8 @@ public class MainActivity extends Activity implements SynthesisManager.Listener,
     private String lastText;
     private String lastVoiceId;
     private String selectedHistoryFile;
-    private Updater updater;
-    private View settingsDot;
+    private UpdateMenuItem.Handle updateEntry;
+    private AboutUpdateView aboutUpdateView;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final String[] spinFrames = {"◐ 合成中", "◓ 合成中", "◑ 合成中", "◒ 合成中"};
@@ -104,7 +102,6 @@ public class MainActivity extends Activity implements SynthesisManager.Listener,
         history = synth.history();
         audioPlayer = new AudioPlayerManager(this);
         audioPlayer.setListener(this);
-        updater = Updater.get(this);
 
         buildUi();
 
@@ -130,13 +127,15 @@ public class MainActivity extends Activity implements SynthesisManager.Listener,
     protected void onStart() {
         super.onStart();
         synth.setListener(this);
-        // 安靜檢查更新（每天最多連網一次），有新版只亮小紅點，不跳視窗
-        refreshUpdateDot();
-        updater.checkQuietly(hasUpdate -> {
-            if (!isFinishing() && !isDestroyed()) setUpdateDot(hasUpdate);
-            return Unit.INSTANCE;
-        });
         updateSendButton();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // 依快取更新小紅點與版本副標題（不連網）
+        if (updateEntry != null) updateEntry.refresh();
+        if (aboutUpdateView != null) aboutUpdateView.refresh();
     }
 
     @Override
@@ -224,15 +223,6 @@ public class MainActivity extends Activity implements SynthesisManager.Listener,
         return d;
     }
 
-    private Button settingsButton(String text) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setAllCaps(false);
-        b.setTextColor(TEXT);
-        b.setBackground(round(SURFACE, 12));
-        return b;
-    }
-
     private TextView label(String s, int size, int color, boolean bold) {
         TextView t = new TextView(this);
         t.setText(s);
@@ -272,11 +262,23 @@ public class MainActivity extends Activity implements SynthesisManager.Listener,
         });
 
         LinearLayout top = new LinearLayout(this);
-        top.setOrientation(LinearLayout.VERTICAL);
-        top.setPadding(dp(16), dp(14), dp(16), dp(6));
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(16), dp(8), dp(4), dp(6));
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.setPadding(0, dp(6), 0, 0);
+        titles.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         titleView = label("", 20, TEXT, true);
-        top.addView(titleView);
-        top.addView(label("Fish Audio · s3-pro-free 免費模型 · 不扣網頁點數", 12, MUTED, false));
+        titles.addView(titleView);
+        titles.addView(label("Fish Audio · s3-pro-free 免費模型 · 不扣網頁點數", 12, MUTED, false));
+        top.addView(titles);
+        // 標題列右上角：AppUpdater 的更新圖示（只有圖示，有新版時右上角小紅點），點擊開啟更新視窗
+        Toolbar updateBar = new Toolbar(this);
+        updateBar.setLayoutParams(new LinearLayout.LayoutParams(dp(56), dp(56)));
+        updateBar.inflateMenu(R.menu.main_title);
+        updateEntry = UpdateMenuItem.bind(this, updateBar.getMenu().findItem(R.id.action_update));
+        top.addView(updateBar);
         root.addView(top);
 
         LinearLayout panelHost = new LinearLayout(this);
@@ -302,31 +304,7 @@ public class MainActivity extends Activity implements SynthesisManager.Listener,
             b.setLayoutParams(new LinearLayout.LayoutParams(0, dp(52), 1f));
             b.setOnClickListener(v -> showTab(idx));
             tabButtons[i] = b;
-            if (idx == 3) {
-                FrameLayout wrap = new FrameLayout(this);
-                wrap.setLayoutParams(new LinearLayout.LayoutParams(0, dp(52), 1f));
-                b.setLayoutParams(new FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                wrap.addView(b);
-                settingsDot = new View(this);
-                GradientDrawable dot = new GradientDrawable();
-                dot.setShape(GradientDrawable.OVAL);
-                dot.setColor(Color.rgb(229, 72, 77));
-                settingsDot.setBackground(new InsetDrawable(dot, dp(9), dp(9), dp(10), dp(10)));
-                // 外框放大到 28dp 方便點擊，紅點本身仍是 9dp
-                FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(dp(28), dp(28));
-                dlp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-                dlp.setMargins(dp(22), 0, 0, 0);
-                settingsDot.setLayoutParams(dlp);
-                settingsDot.setVisibility(View.GONE);
-                // 點小紅點才顯示更新視窗（點分頁本身仍只是切到設定）
-                settingsDot.setContentDescription("有新版本，點擊查看更新");
-                settingsDot.setOnClickListener(v -> updater.showDialog(this));
-                wrap.addView(settingsDot);
-                tabs.addView(wrap);
-            } else {
-                tabs.addView(b);
-            }
+            tabs.addView(b);
         }
         root.addView(tabs);
         setContentView(root);
@@ -342,18 +320,6 @@ public class MainActivity extends Activity implements SynthesisManager.Listener,
         }
         if (idx == 1) refreshHistory();
         if (idx == 2) refreshVoiceList();
-        if (idx == 3) refreshUpdateDot();
-    }
-
-    /** 依上次檢查結果（快取，不連網）更新設定分頁的小紅點。 */
-    private void refreshUpdateDot() {
-        setUpdateDot(updater.hasUpdate());
-    }
-
-    private void setUpdateDot(boolean hasUpdate) {
-        if (settingsDot != null) {
-            settingsDot.setVisibility(hasUpdate ? View.VISIBLE : View.GONE);
-        }
     }
 
     private View buildSynthPanel() {
@@ -554,20 +520,14 @@ public class MainActivity extends Activity implements SynthesisManager.Listener,
         box.addView(autoPlay);
         box.addView(label("模型固定使用 s3-pro-free（免費、公平使用限制）。如果哪天免費模型下線，合成會回報錯誤，不會自動改用付費模型扣款。", 12, MUTED, false));
 
-        box.addView(label("應用程式更新", 15, TEXT, true));
-        TextView version = label("目前版本 " + updater.getCurrentVersion(), 12, MUTED, false);
-        version.setPadding(0, dp(4), 0, dp(8));
-        box.addView(version);
-        Button checkUpdate = settingsButton("檢查更新");
-        checkUpdate.setOnClickListener(v -> updater.showDialog(this));
-        box.addView(checkUpdate);
-        Button notes = settingsButton("查看更新說明");
-        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
+        // 設定頁最下方：AppUpdater 的「關於與更新」（檢查更新＋github 版的 GitHub 頁面）
+        aboutUpdateView = new AboutUpdateView(this);
+        aboutUpdateView.setReleaseNotesRes(R.string.release_notes);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        nlp.setMargins(0, dp(8), 0, 0);
-        notes.setLayoutParams(nlp);
-        notes.setOnClickListener(v -> ReleaseNotes.show(this, R.string.release_notes));
-        box.addView(notes);
+        alp.setMargins(-dp(16), dp(16), -dp(16), 0);
+        aboutUpdateView.setLayoutParams(alp);
+        box.addView(aboutUpdateView);
         return sv;
     }
 

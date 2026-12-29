@@ -1,4 +1,6 @@
 pluginManagement {
+    // 共用更新 lib AppUpdater 的建置外掛
+    includeBuild 'AppUpdater/build-logic'
     repositories {
         google()
         mavenCentral()

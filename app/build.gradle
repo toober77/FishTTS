@@ -1,16 +1,17 @@
 plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
+    id 'com.github.toober77.appupdater.android-app'
 }
 
-// Release 簽章：從外部 properties 檔讀取（可用環境變數 FISHTTS_SIGNING_PROPERTIES 覆寫路徑）。
-// 找不到檔案時 release 不簽章，建置仍可完成。金鑰與密碼絕不放進 repo。
-def signingPropsPath = System.getenv('FISHTTS_SIGNING_PROPERTIES') ?: '/home/box/keystores/fishtts.properties'
-def signingPropsFile = file(signingPropsPath)
-def signingProps = new Properties()
-def hasReleaseSigning = signingPropsFile.exists()
-if (hasReleaseSigning) {
-    signingPropsFile.withInputStream { signingProps.load(it) }
+// distribution flavor（github／play）、外部 release 簽章、releaseGithub／releasePlay 與
+// play 版 manifest 權限檢查都由 AppUpdater 建置外掛提供。
+// 簽章：properties 檔（可用 FISHTTS_SIGNING_PROPERTIES 或逐欄位 FISHTTS_* 環境變數覆寫）；
+// 找不到完整簽章資料時 release 不簽章，建置仍可完成。金鑰與密碼絕不放進 repo。
+appUpdaterApp {
+    signingPropertiesPath = '/home/box/keystores/fishtts.properties'
+    signingPropertiesEnvVar = 'FISHTTS_SIGNING_PROPERTIES'
+    signingEnvPrefix = 'FISHTTS'
 }
 
 android {
@@ -19,44 +20,17 @@ android {
     }
 
     namespace 'com.toober77.fishtts'
-    compileSdk 35
 
     defaultConfig {
         applicationId 'com.toober77.fishtts'
         minSdk 29
-        targetSdk 35
-        versionCode 2
-        versionName '1.1.0'
-    }
-
-    signingConfigs {
-        if (hasReleaseSigning) {
-            release {
-                storeFile file(signingProps['storeFile'])
-                storePassword signingProps['storePassword']
-                keyAlias signingProps['keyAlias']
-                keyPassword signingProps['keyPassword']
-            }
-        }
+        versionCode 3
+        versionName '1.2.0'
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            if (hasReleaseSigning) {
-                signingConfig signingConfigs.release
-            }
-        }
-    }
-
-    // 發行通路分流：github 版含 GitHub Releases 更新功能；play 版完全不含。兩者套件名相同。
-    flavorDimensions 'distribution'
-    productFlavors {
-        github {
-            dimension 'distribution'
-        }
-        play {
-            dimension 'distribution'
         }
     }
 
@@ -77,16 +51,4 @@ dependencies {
     playImplementation project(':updater-play')
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
-}
-
-// 便利指令：APK 給 GitHub、bundle 給 Play
-tasks.register('releaseGithub') {
-    group = 'build'
-    description = '建置 GitHub 版 APK'
-    dependsOn 'assembleGithubRelease'
-}
-tasks.register('releasePlay') {
-    group = 'build'
-    description = '建置 Play 版 AAB'
-    dependsOn 'bundlePlayRelease'
 }
