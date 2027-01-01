@@ -23,7 +23,6 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.widget.Toolbar;
 
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -31,7 +30,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.github.toober77.appupdater.AboutUpdateView;
 import com.github.toober77.appupdater.ReleaseNotes;
-import com.github.toober77.appupdater.UpdateMenuItem;
+import com.github.toober77.appupdater.Updater;
 
 
 import java.io.File;
@@ -77,7 +76,6 @@ public class MainActivity extends Activity implements SynthesisManager.Listener,
     private String lastText;
     private String lastVoiceId;
     private String selectedHistoryFile;
-    private UpdateMenuItem.Handle updateEntry;
     private AboutUpdateView aboutUpdateView;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -127,6 +125,11 @@ public class MainActivity extends Activity implements SynthesisManager.Listener,
     protected void onStart() {
         super.onStart();
         synth.setListener(this);
+        // 安靜檢查更新（每天最多連網一次），有新版只更新設定頁的小紅點，不跳視窗
+        Updater.get(this).checkQuietly(hasUpdate -> {
+            if (!isFinishing() && !isDestroyed() && aboutUpdateView != null) aboutUpdateView.refresh();
+            return kotlin.Unit.INSTANCE;
+        });
         updateSendButton();
     }
 
@@ -134,7 +137,6 @@ public class MainActivity extends Activity implements SynthesisManager.Listener,
     protected void onResume() {
         super.onResume();
         // 依快取更新小紅點與版本副標題（不連網）
-        if (updateEntry != null) updateEntry.refresh();
         if (aboutUpdateView != null) aboutUpdateView.refresh();
     }
 
@@ -262,23 +264,11 @@ public class MainActivity extends Activity implements SynthesisManager.Listener,
         });
 
         LinearLayout top = new LinearLayout(this);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(dp(16), dp(8), dp(4), dp(6));
-        LinearLayout titles = new LinearLayout(this);
-        titles.setOrientation(LinearLayout.VERTICAL);
-        titles.setPadding(0, dp(6), 0, 0);
-        titles.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        top.setOrientation(LinearLayout.VERTICAL);
+        top.setPadding(dp(16), dp(14), dp(16), dp(6));
         titleView = label("", 20, TEXT, true);
-        titles.addView(titleView);
-        titles.addView(label("Fish Audio · s3-pro-free 免費模型 · 不扣網頁點數", 12, MUTED, false));
-        top.addView(titles);
-        // 標題列右上角：AppUpdater 的更新圖示（只有圖示，有新版時右上角小紅點），點擊開啟更新視窗
-        Toolbar updateBar = new Toolbar(this);
-        updateBar.setLayoutParams(new LinearLayout.LayoutParams(dp(56), dp(56)));
-        updateBar.inflateMenu(R.menu.main_title);
-        updateEntry = UpdateMenuItem.bind(this, updateBar.getMenu().findItem(R.id.action_update));
-        top.addView(updateBar);
+        top.addView(titleView);
+        top.addView(label("Fish Audio · s3-pro-free 免費模型 · 不扣網頁點數", 12, MUTED, false));
         root.addView(top);
 
         LinearLayout panelHost = new LinearLayout(this);
@@ -520,7 +510,7 @@ public class MainActivity extends Activity implements SynthesisManager.Listener,
         box.addView(autoPlay);
         box.addView(label("模型固定使用 s3-pro-free（免費、公平使用限制）。如果哪天免費模型下線，合成會回報錯誤，不會自動改用付費模型扣款。", 12, MUTED, false));
 
-        // 設定頁最下方：AppUpdater 的「關於與更新」（檢查更新＋github 版的 GitHub 頁面）
+        // 設定頁最下方：AppUpdater 的「應用程式更新」（唯一的更新入口）
         aboutUpdateView = new AboutUpdateView(this);
         aboutUpdateView.setReleaseNotesRes(R.string.release_notes);
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
